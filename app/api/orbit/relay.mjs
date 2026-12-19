@@ -6,7 +6,7 @@ export async function relay(db,m,now=Date.now()){
  const a=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))),x=>x.toString(16).padStart(2,'0')).join('')
  const fresh=now-45000
  if(action==='start'){
-  if(!codes.includes(country)||invite&&!ok(invite))return {error:'Invalid invitation'}
+  if((m.host&&!ok(invite))||!codes.includes(country)||invite&&!ok(invite))return {error:'Invalid invitation'}
   let rid=crypto.randomUUID().replaceAll('-','')
   let batch=[q('DELETE FROM rooms WHERE ts<?',fresh),q('DELETE FROM blocks WHERE ts<?',now-30*86400000)]
   if(!m.host)batch.push(q(`UPDATE rooms SET b=?,cb=?,pingA=?,pingB=?,ts=? WHERE id=(SELECT id FROM rooms WHERE b IS NULL AND closed=0 AND a!=? AND invite IS ? AND NOT EXISTS (SELECT 1 FROM blocks WHERE id=a||? OR id=?||a) ORDER BY ts LIMIT 1) RETURNING *`,a,country,now,now,now,a,invite||null,a,a))
@@ -34,6 +34,7 @@ export async function relay(db,m,now=Date.now()){
   if(log.length>=100)return {error:'100 emoji limit reached. End this chat to start another.'}
   if(log.filter(x=>x[0]===me&&x[2]>now-3000).length>=10)return {error:'Slow down for a moment.'}
   await q("UPDATE rooms SET msgs=json_insert(msgs,'$[#]',json_array(?,?,?)),ts=? WHERE id=? AND closed=0 AND json_array_length(msgs)<100",me,emoji,now,now,id).run()
+  log.push([me,emoji,now])
  }else if(action==='share')await q('UPDATE rooms SET '+(me?'shareB':'shareA')+'=1 WHERE id=?',id).run()
  else if(now-r.ts>9500)await q('UPDATE rooms SET ts=? WHERE id=?',now,id).run()
  return {country:me?r.ca:r.cb,me,log:log.map(x=>[x[0],x[1]]),consent:!!(r.shareA&&r.shareB),asked:!!(me?r.shareB:r.shareA),other:!!(me?r.shareA:r.shareB)}

@@ -49,3 +49,4 @@ main{display:flex;flex-direction:column;justify-content:center;text-align:center
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 .planet canvas{background:url(./map.svg) center/cover}
 #root{display:contents}
+.launch{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;font-weight:bold}.testlink{display:block;color:#cec2ff;margin:15px auto}@media(max-width:450px){.actions{flex-wrap:wrap}.launch{min-height:53px;font-size:.9rem;padding:0 12px}.actions button{padding:0 9px;font-size:.85rem}}

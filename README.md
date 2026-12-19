@@ -1,6 +1,6 @@
 # VibeOrbit
 
-[Try the practice chat](https://shahkarhassan.github.io/vibeorbit/) · [Launch a server-backed pilot on Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/shahkarhassan/vibeorbit)
+[Live multiplayer](https://vibeorbit-shahkar.shahkarhassan8.chatgpt.site/) · [Try the practice chat](https://shahkarhassan.github.io/vibeorbit/) · [Launch a server-backed pilot on Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/shahkarhassan/vibeorbit)
 
 Spin the globe, start a conversation with a wave and save a vertical replay. VibeOrbit uses a fixed emoji palette so people can chat without a shared written language.
 
@@ -16,7 +16,7 @@ Spin the globe, start a conversation with a wave and save a vertical replay. Vib
 
 1. Sign in to Cloudflare, select your account and connect the Git provider. Choose a new repository name if Cloudflare asks to copy the project.
 2. Use the Free plan. Keep the D1 binding named `DB`. Confirm the build command is `npm run build` and deploy command is `npm run deploy`. The deploy script applies the database migration before publishing the Worker.
-3. Open the resulting workers.dev address. Create an invite, then join from a different browser profile or phone. Exchange emoji, request a replay from both sides, then end the chat. A second tab sharing the same browser identity cannot join.
+3. Open the resulting workers.dev address. Create an invite, then join from a different browser profile or phone. Exchange emoji, request a replay from both sides, then end the chat. Use Test in a second tab for a local two-person check.
 4. If deploying manually, create D1 with `npx wrangler d1 create vibeorbit-db`, add the returned database_id under d1_databases in wrangler.jsonc, then run the build and deploy scripts in an authenticated Wrangler session.
 
 ## Local development
