@@ -23,7 +23,7 @@ export async function relay(db,m,now=Date.now(),ownerDigest=""){
   }
   return {reports:(await q("SELECT rowid AS ticket, ts, report, substr(id,65,8) AS subject, EXISTS(SELECT 1 FROM limits WHERE limits.id='ban'||substr(blocks.id,65) AND limits.ts>?) AS banned FROM blocks WHERE report>0 AND ts>? ORDER BY report,ts DESC LIMIT 100",now,now-month).all()).results,url:(await q("SELECT value FROM settings WHERE id=?",'support').first())?.value||''}
  }
- const fresh=now-45000
+ const fresh=now-300000
  if(action==='start'){
   const profile=m.profile??0
   if(!Number.isInteger(profile)||profile<0||profile>23)return {error:'Try again.'}
@@ -32,6 +32,8 @@ export async function relay(db,m,now=Date.now(),ownerDigest=""){
   const counter=await q('INSERT INTO limits VALUES(?,?,1) ON CONFLICT(id) DO UPDATE SET hits=CASE WHEN ts<=? THEN 1 ELSE hits+1 END, ts=CASE WHEN ts<=? THEN ? ELSE ts END RETURNING hits',a,now+60000,now,now,now+60000).first()
   if(counter.hits>6)return {error:'Slow down for a moment.'}
   await q("DELETE FROM limits WHERE ts<=?",now).run()
+  const existing=await q('SELECT id FROM rooms WHERE closed=0 AND ts>? AND (a=? OR b=?) AND invite IS ? ORDER BY ts DESC LIMIT 1',fresh,a,a,invite||null).first()
+  if(existing)return {id:existing.id}
   let rid=crypto.randomUUID().replaceAll('-','')
   let batch=[q('DELETE FROM rooms WHERE ts<?',fresh),q('DELETE FROM blocks WHERE ts<?',now-30*86400000)]
   if(!m.host)batch.push(q(`UPDATE rooms SET b=?,cb=?,profileB=?,pingA=?,pingB=?,ts=? WHERE id=(SELECT id FROM rooms WHERE b IS NULL AND closed=0 AND a!=? AND invite IS ? AND NOT EXISTS (SELECT 1 FROM blocks WHERE id=a||? OR id=?||a) ORDER BY ts LIMIT 1) RETURNING *`,a,country,profile,now,now,now,a,invite||null,a,a))
@@ -51,24 +53,34 @@ export async function relay(db,m,now=Date.now(),ownerDigest=""){
   return {closed:true}
  }
  if(r.closed)return {closed:true}
- if(!peer){if(now-r.ts>9500)await q('UPDATE rooms SET ts=? WHERE id=?',now,id).run();return {waiting:true}}
+ if(!peer){if(now-r.ts>9500)await q('UPDATE rooms SET ts=? WHERE id=? AND closed=0',now,id).run();return {waiting:true}}
  if((me?r.pingA:r.pingB)<fresh){await q("DELETE FROM rooms WHERE id=?",id).run();return {closed:true}}
  if(now-(me?r.pingB:r.pingA)>8500)await q("UPDATE rooms SET "+(me?"pingB":"pingA")+"=?,ts=? WHERE id=?",now,now,id).run()
- const log=JSON.parse(r.msgs)
+ let log=JSON.parse(r.msgs)
  if(action==='send'||action==='gift'){
   const note=action==='gift'?validNote(m.note):null
-  if(action==='gift'){
-   if(!note||!gifts.includes(emoji))return {error:'Try again.'}
-   if(log.some(x=>x[0]===me&&x[3]&&x[2]>now-10000))return {error:'Slow down for a moment.'}
-  }
+  const mid=m.mid??crypto.randomUUID().replaceAll('-','')
+  if(!ok(mid))return {error:'Invalid message'}
   if(!Number.isInteger(emoji)||!icons[emoji])return {error:'Emoji only'}
-  if(log.length>=100)return {error:'100 emoji limit reached. End this chat to start another.'}
-  if(log.filter(x=>x[0]===me).slice(-4).filter(x=>x[1]===emoji&&x[2]>now-10000).length>=4)return {error:'Slow down for a moment.'}
-  if(log.filter(x=>x[0]===me&&x[2]>now-3000).length>=10)return {error:'Slow down for a moment.'}
-  const result=await q("UPDATE rooms SET msgs=json_insert(msgs,'$[#]',json_array(?,?,?,?)),ts=? WHERE id=? AND closed=0 AND json_array_length(msgs)=? RETURNING id",me,emoji,now,note,now,id,log.length).first()
-  if(!result)return {error:'Try again.'}
-  log.push([me,emoji,now,note])
+  if(action==='gift'&&(!note||!gifts.includes(emoji)))return {error:'Try again.'}
+  let saved=false
+  for(let attempt=0;attempt<12;attempt++){
+   if(log.some(x=>x[0]===me&&x[4]===mid)){saved=true;break}
+   if(action==='gift'&&log.some(x=>x[0]===me&&x[3]&&x[2]>now-10000))return {error:'Slow down for a moment.'}
+   if(log.length>=100)return {error:'100 emoji limit reached. End this chat to start another.'}
+   if(log.filter(x=>x[0]===me).slice(-4).filter(x=>x[1]===emoji&&x[2]>now-10000).length>=4)return {error:'Slow down for a moment.'}
+   if(log.filter(x=>x[0]===me&&x[2]>now-3000).length>=10)return {error:'Slow down for a moment.'}
+   const result=await q("UPDATE rooms SET msgs=json_insert(msgs,'$[#]',json_array(?,?,?,?,?)),ts=max(ts,?) WHERE id=? AND closed=0 AND json_array_length(msgs)=? RETURNING id",me,emoji,now,note,mid,now,id,log.length).first()
+   if(result){saved=true;break}
+   r=await q('SELECT * FROM rooms WHERE id=? AND closed=0',id).first()
+   if(!r)return {closed:true}
+   log=JSON.parse(r.msgs)
+  }
+  if(!saved)return {error:'Try again.'}
  }else if(action==='share')await q('UPDATE rooms SET '+(me?'shareB':'shareA')+'=1 WHERE id=?',id).run()
  else if(now-r.ts>9500)await q('UPDATE rooms SET ts=? WHERE id=?',now,id).run()
- return {profile:me?r.profileA:r.profileB,country:me?r.ca:r.cb,me,log:log.map(x=>x[3]?[x[0],x[1],x[3]]:[x[0],x[1]]),consent:!!(r.shareA&&r.shareB),asked:!!(me?r.shareB:r.shareA),other:!!(me?r.shareA:r.shareB)}
+ r=await q('SELECT * FROM rooms WHERE id=? AND closed=0',id).first()
+ if(!r)return {closed:true}
+ log=JSON.parse(r.msgs)
+ return {ids:log.map(x=>x[4]||null),peerOnline:now-(me?r.pingA:r.pingB)<20000,profile:me?r.profileA:r.profileB,country:me?r.ca:r.cb,me,log:log.map(x=>x[3]?[x[0],x[1],x[3]]:[x[0],x[1]]),consent:!!(r.shareA&&r.shareB),asked:!!(me?r.shareB:r.shareA),other:!!(me?r.shareA:r.shareB)}
 }

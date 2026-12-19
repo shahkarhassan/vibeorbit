@@ -10,26 +10,41 @@ import {Globe} from './globe'
 import {icons,codes} from './shared.mjs'
 import {replay} from './replay.mjs'
 import {Orbit as Logo,BookHeart,CircleHelp,Shuffle,Link2,X,Check,Globe2,ShieldAlert,Video,ChevronDown,Bot,Smile,LoaderCircle,Copy,UsersRound,Compass,LockKeyhole,ScanFace} from 'lucide-react'
-const uuid=()=>crypto.randomUUID().replaceAll('-','')
+const uuid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
+const volatile={}
+function storage(name){try{return typeof window!=='undefined'?window[name]:volatile}catch{return volatile}}
+const localStorage=storage('localStorage'),session=storage('sessionStorage')
+const read=(value,fallback)=>{try{return JSON.parse(value)||fallback}catch{return fallback}}
+const saveSession=value=>{try{session.voRoom=JSON.stringify(value)}catch{}}
+const clearSession=()=>{try{delete session.voRoom}catch{}}
+
 
 const flag=c=>c==='XX'?'🌎':String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt()))
 let ownInviteKey
 async function api(action,body={}){
- let key=localStorage.voKey||(localStorage.voKey=uuid())
- if(action==='start')ownInviteKey=body.invite&&!body.host&&localStorage.voOwn===body.invite?uuid():null
- if(ownInviteKey)key=ownInviteKey
- const r=await fetch('/api/orbit',{signal:AbortSignal.timeout(11000),method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,action,...body}),keepalive:action==='leave'})
- return r.json()
+ let key=body.key||ownInviteKey||localStorage.voKey
+ if(!key){key=uuid();try{localStorage.voKey=key}catch{}}
+ const controller=new AbortController()
+ const timer=setTimeout(()=>controller.abort(),12000)
+ try{
+  const r=await fetch('/api/orbit',{signal:controller.signal,method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,action,...body})})
+  if(!r.ok)throw Error('Connection unavailable')
+  return await r.json()
+ }finally{clearTimeout(timer)}
 }
 const presets=[['Faces',0,24],['Love',24,42],['Nature',42,64],['Food',64,74],['Fun',74,icons.length]]
 export default function Orbit(){
  const [mode,M]=state('home'),[dialog,D]=state(''),[country,C]=state('XX'),[stamps,S]=state([]),[invite,I]=state(''),[room,R]=state(''),[chat,H]=state({}),[error,E]=state(''),[tab,T]=state(0),[copied,K]=state(false),[busy,B]=state(false),[record,F]=state(false),[incoming,J]=state('')
  const [language,L]=state('en'),[admin,A]=state(false),[url,U]=state(''),[progress,P]=state({}),[day,Y]=state(0)
  const t=x=>tr(language,typeof x==='number'?copy[x]:x)
- const region=c=>c==='XX'?t(43):new Intl.DisplayNames(language,{type:'region'}).of(c)
+ const region=c=>{if(c==='XX'||!c)return t(43);try{return new Intl.DisplayNames(language,{type:'region'}).of(c)}catch{return c}}
  const [profile,V]=state(0),[gift,G]=state(gifts[0]),[note,N]=state(''),[until,Z]=state(0)
  const u=lex(language)
- const live=useRef()
+ const live=useRef(),roomKey=useRef(),activeRoom=useRef(),submitRef=useRef(false)
+ const [sending,SW]=state(false),[pending,SP]=state(null),[status,ST]=state('connecting')
+ const labels={en:['Connected','Partner away • waiting to reconnect','Reconnecting…','Sending…','Sent to server','Retry message'],zh:['已连接','对方暂离，等待重连','正在重连…','发送中…','已发送到服务器','重试消息'],ja:['接続済み','相手の再接続を待機中','再接続中…','送信中…','サーバー送信済み','再送信'],ko:['연결됨','상대방 재연결 대기','재연결 중…','전송 중…','서버 전송 완료','다시 보내기'],ur:['منسلک','دوسرے صارف کے دوبارہ جڑنے کا انتظار','دوبارہ جڑ رہا ہے…','بھیجا جا رہا ہے…','سرور کو بھیج دیا گیا','دوبارہ بھیجیں']}[language]
+ function merge(r){if(r.log)H(h=>h.log&&h.log.length>r.log.length?{...h,asked:h.asked||r.asked,other:h.other||r.other,consent:h.consent||r.consent}:{...r,asked:h.asked||r.asked,other:h.other||r.other,consent:h.consent||r.consent})}
+
  useEffect(()=>{if(until){const timer=setTimeout(()=>Z(0),Math.max(0,until-Date.now()));return()=>clearTimeout(timer)}},[until])
  const targets=[day%8,24+day%8,42+day%8]
  const sent=progress[day]||[]
@@ -42,46 +57,59 @@ export default function Orbit(){
   const lang=localStorage.voLang||navigator.language.split('-')[0]
   if(langs.includes(lang))L(lang)
   const date=()=>Y(Math.floor(Date.now()/86400000));date()
-  P(JSON.parse(localStorage.voDaily||'{}'))
+  P(read(localStorage.voDaily,{}))
   if(!demoOnly){A(location.hash==='#admin');api('support').then(r=>{if(/^https:\/\/(www\.)?patreon\.com\//.test(r.url))U(r.url)}).catch(()=>{})}
   const timer=setInterval(date,30000);return()=>clearInterval(timer)
  },[])
  useEffect(()=>{document.documentElement.lang=language;document.documentElement.dir=language==='ur'?'rtl':'ltr'},[language])
  const generation=useRef(0),list=useRef(),box=useRef(),flight=useRef(false)
  const demo=mode==='demo', log=chat.log||[],me=chat.me||0
- useEffect(()=>{C(localStorage.voCountry||'XX');S(JSON.parse(localStorage.voStamps||'[]'));let code=location.hash.slice(1);if(!demoOnly&&/^[a-f0-9]{32}$/.test(code)){J(code);D('join')}},[])
+ useEffect(()=>{
+ C(localStorage.voCountry||'XX');S(read(localStorage.voStamps,[]))
+ const code=new URLSearchParams(location.search).get('join')||location.hash.slice(1)
+ const saved=read(session.voRoom,null)
+ if(!demoOnly&&/^[a-f0-9]{32}$/.test(code)){J(code);D('join')}
+ else if(!demoOnly&&saved&&/^[a-f0-9]{32}$/.test(saved.id)&&/^[a-f0-9]{32}$/.test(saved.key)){
+  roomKey.current=saved.key;activeRoom.current=saved.id;ownInviteKey=saved.key;I(saved.invite||'');R(saved.id);M('waiting')
+ }
+ },[])
  useEffect(()=>{if(!box.current)return;if(dialog){box.current.showModal()}else box.current.close()},[dialog])
  useEffect(()=>{if(list.current)list.current.scrollTop=list.current.scrollHeight},[log.length,mode])
  useEffect(()=>{
  if(!room)return
- live.current=connect(room,ownInviteKey||localStorage.voKey,api,r=>{
+ const key=roomKey.current
+ live.current=connect(room,key,api,r=>{
+ if(activeRoom.current!==room)return
  if(r.error){E(r.error);return}
- if(r.closed){N('');V(0);H({});D('');R('');M('ended');return}
+ if(r.closed){clearSession();activeRoom.current=null;SP(null);N('');V(0);H({});D('');R('');M('ended');return}
+ ST(r.waiting?'connecting':r.peerOnline===false?'away':'connected')
  if(!r.waiting){
- H(r);M('chat')
+ merge(r);M('chat')
  if(r.country!=='XX'&&r.log.some(x=>x[0]===0)&&r.log.some(x=>x[0]===1)){
- let a=[...new Set([...JSON.parse(localStorage.voStamps||'[]'),r.country])]
+ let a=[...new Set([...read(localStorage.voStamps,[]),r.country])]
  localStorage.voStamps=JSON.stringify(a);S(a)
  }}
  E(e=>e==='Reconnecting…'?'':e)
- },()=>E('Reconnecting…'))
- const leave=()=>api('leave',{id:room}).catch(()=>{})
- window.addEventListener('pagehide',leave)
- return()=>{live.current?.close();window.removeEventListener('pagehide',leave)}
+ },()=>{ST('reconnecting');E('Reconnecting…')})
+ return()=>live.current?.close()
  },[room])
  async function start(kind){
  B(true);E('');localStorage.voCountry=country
  let code=kind==='host'?uuid():kind==='join'?incoming:null
  try{
- let r=await api('start',{profile,country,invite:code,host:kind==='host'})
+ const key=kind==='join'&&localStorage.voOwn===code?uuid():(localStorage.voKey||(localStorage.voKey=uuid()))
+ let r=await api('start',{key,profile,country,invite:code,host:kind==='host'})
  if(!r.id)throw Error(r.error||'Unable to connect')
- if(kind==='host')localStorage.voOwn=code;D('');H({});K(false);I(kind==='host'?location.origin+location.pathname+'#'+code:'');R(r.id);M('waiting')
+ if(kind==='host')localStorage.voOwn=code
+ const link=kind==='host'?location.origin+location.pathname+'?join='+code:''
+ ownInviteKey=key;roomKey.current=key;activeRoom.current=r.id;saveSession({id:r.id,key,invite:link})
+ D('');H({});K(false);I(link);R(r.id);M('waiting');ST('connecting');SP(null)
  if(kind==='join')history.replaceState(null,'',location.pathname)
  }catch(e){E(e.message)}finally{B(false)}
  }
  async function end(action='leave',next='home'){
- generation.current++;N('');V(0);Z(0);D('');E('');let id=room;R('');I('');H({});M(next);T(0)
- if(id)try{let r=await api(action,{id});if(!r.closed)throw Error()}catch{E('Could not confirm '+action+'.')}
+ generation.current++;N('');V(0);Z(0);D('');E('');let id=room;const key=roomKey.current;activeRoom.current=null;clearSession();SP(null);R('');I('');H({});M(next);T(0)
+ if(id)try{let r=await api(action,{id,key});if(!r.closed)throw Error()}catch{E('Could not confirm '+action+'.')}
  }
  function practice(){end('leave','demo');H({log:[[1,0]],me:0,consent:true})}
  async function send(emoji){
@@ -91,25 +119,33 @@ export default function Orbit(){
  H(h=>({...h,log:[...h.log,[0,emoji]].slice(-100)}))
  setTimeout(()=>{if(n===generation.current)H(h=>({...h,log:[...h.log,[1,({0:3,24:30,52:51,64:65,1:2})[emoji]??(emoji+1)%icons.length]].slice(-100)}))},600);return
  }
- if(flight.current)return
- if(live.current?.send('send',emoji))return
- flight.current=true
- try{let r=await api('send',{id:room,emoji});if(r.error)E(r.error);else if(r.log)H(h=>h.log&&h.log.length<=r.log.length?r:h)}catch{E('Could not send. Try again.')}finally{flight.current=false}
+ await submit({action:'send',emoji,mid:uuid()})
+ }
+ async function submit(message){
+  if(submitRef.current||!activeRoom.current)return false
+  const id=activeRoom.current,key=roomKey.current
+  submitRef.current=true;SW(true);SP(message);E('')
+  try{
+   for(let i=0;i<3;i++){
+    try{
+     const r=await api(message.action,{id,key,emoji:message.emoji,note:message.note,mid:message.mid})
+     if(activeRoom.current!==id)return false
+     if(r.closed){clearSession();activeRoom.current=null;R('');H({});M('ended');SP(null);D('');return false}
+     if(r.error){E(r.error);SP(null);return false}
+     if(!r.log||!r.ids?.includes(message.mid))throw Error('Unconfirmed')
+     merge(r);SP(null);ST('connected');return true
+    }catch{if(i<2)await new Promise(r=>setTimeout(r,600*(i+1)))}
+   }
+   if(activeRoom.current===id){E('Delivery unconfirmed. Retry the same message.');ST('reconnecting')}
+   return false
+  }finally{submitRef.current=false;SW(false)}
  }
  async function sendGift(){
   const text=validNote(note)
-  if(!text||busy||until)return
-  B(true);E('')
-  try{
-   if(demo)H(h=>({...h,log:[...h.log,[0,gift,text]].slice(-100)}))
-   else{
-    if(live.current?.send('gift',gift,text)){N('');D('');Z(Date.now()+10000);return}
-    const r=await api('gift',{id:room,emoji:gift,note:text})
-    if(r.error||!r.log){E(r.error||'Try again.');return}
-    H(h=>h.log&&h.log.length<=r.log.length?r:h)
-   }
-   N('');D('');Z(Date.now()+10000)
-  }catch{E('Try again.')}finally{B(false)}
+  if(!text||busy||until||sending||pending)return
+  if(demo)H(h=>({...h,log:[...h.log,[0,gift,text]].slice(-100)}))
+  else if(!await submit({action:'gift',emoji:gift,note:text,mid:uuid()}))return
+  N('');D('');Z(Date.now()+10000)
  }
  async function share(){
  if(!chat.consent){D('share');return}
@@ -139,15 +175,16 @@ export default function Orbit(){
  <button disabled={!log.length||record} onClick={share}><Video/>{record?t(24):chat.other&&!chat.asked?t(25):chat.asked&&!chat.consent?t(26):t(27)}</button>
  {!demo&&<button aria-label={t(28)} onClick={()=>open('safety')}><ShieldAlert/></button>}<button onClick={()=>open('quit')}><X/>{t(29)}</button></div>
  {!demo&&country!=='XX'&&chat.country!=='XX'&&<div className="route" dir="ltr"><span>{flag(country)} {country}</span><svg viewBox="0 0 200 32"><path d="M4 26Q100 -16 196 26" fill="none" stroke="#a594fc" strokeDasharray="4 4"/><circle fill="#baffee" r="4"><animateMotion dur="2.4s" repeatCount="indefinite" path="M4 26Q100 -16 196 26"/></circle></svg><span>{chat.country} {flag(chat.country)}</span></div>}
+ {!demo&&<div className="delivery" role="status">{status==='away'?labels[1]:status==='reconnecting'?labels[2]:labels[0]}{sending?' · '+labels[3]:!pending&&log.some(x=>x[0]===me)?' · '+labels[4]:''}{pending&&!sending&&<button onClick={async()=>{if(await submit(pending)&&pending.action==='gift'){N('');D('');Z(Date.now()+10000)}}}>{labels[5]}</button>}</div>}
  <div className="extras">{!demo&&!!chat.profile&&<small>{profileLabel(chat.profile,u)}</small>}<button onClick={()=>open('gift')}>🎁 {u(7)}</button><button disabled={!log.length} onClick={()=>open('recap')}>✧ {u(11)}</button></div>
  <div ref={list} className="conversation">{!log.length&&<p>{t(30)}</p>}
  {log.map(([who,i,msg],k)=><div key={k} className={(who===me?'mine':'theirs')+(msg?' present':'')}>{icons[i]}{msg&&<><small>🎁 {u(7)}</small><span dir="auto">{msg}</span></>}</div>)}</div>
  <div className="picker"><div className="tabs">{presets.map(([name],i)=><button key={i} aria-pressed={i===tab} onClick={()=>T(i)}>{t(name)}</button>)}</div>
- <div className="grid">{icons.slice(...presets[tab].slice(1)).map((e,i)=><button key={e} onClick={()=>send(presets[tab][1]+i)}>{e}</button>)}</div></div></section>}
+ <div className="grid">{icons.slice(...presets[tab].slice(1)).map((e,i)=><button key={e} disabled={!demo&&(sending||!!pending)} onClick={()=>send(presets[tab][1]+i)}>{e}</button>)}</div></div></section>}
  {home&&<footer><button onClick={()=>open('privacy')}>{t(36)}</button><button onClick={()=>open('terms')}>{t(62)}</button>{url&&<a href={url} target="_blank" rel="noopener noreferrer">{t(63)} ↗</a>}</footer>}
  {error&&!dialog&&<div className="error" role="alert">{tr(language,error)===error&&language!=="en"?t(74):t(error)}</div>}
  <dialog ref={box} onCancel={()=>D('')}><button aria-label={t(37)} className="x" onClick={()=>D('')}><X/></button>
- {dialog==='gift'&&<><h2>{u(8)}</h2><div className="suggest gifts">{gifts.map(i=><button key={i} aria-pressed={gift===i} onClick={()=>G(i)}>{icons[i]}</button>)}</div><textarea dir="auto" aria-label={u(9)} placeholder={u(9)} maxLength={80} rows={3} value={note} onChange={e=>N(e.target.value)}/><small>{note.length}/80</small><p className="note">{u(10)}</p><button className="primary" disabled={busy||!!until||!validNote(note)} onClick={sendGift}>{until?'⏳':icons[gift]} {u(8)}</button></>}
+ {dialog==='gift'&&<><h2>{u(8)}</h2><div className="suggest gifts">{gifts.map(i=><button key={i} aria-pressed={gift===i} onClick={()=>G(i)}>{icons[i]}</button>)}</div><textarea dir="auto" aria-label={u(9)} placeholder={u(9)} maxLength={80} rows={3} value={note} onChange={e=>N(e.target.value)}/><small>{note.length}/80</small><p className="note">{u(10)}</p><button className="primary" disabled={busy||sending||!!pending||!!until||!validNote(note)} onClick={sendGift}>{until?'⏳':icons[gift]} {u(8)}</button></>}
  {dialog==='recap'&&<Insights allowed={chat.consent} practice={demo?t(23):''} ending={t(4)} me={me} log={log.map(([a,b])=>[a,b])} u={u} reply={i=>{D('');send(i)}} save={()=>{if(!record){D('');share()}}}/>}
  {modal&&<><h2>{dialog==='host'?t(8):dialog==='join'?t(38):t(7)}</h2><p>{dialog==='random'?t(39):t(40)}</p>
  <label>{t(41)} <small>{t(42)}</small><div className="select"><select value={country} onChange={e=>C(e.target.value)}>{codes.map(c=><option key={c} value={c}>{flag(c)} {region(c)}</option>)}</select><ChevronDown/></div></label>
@@ -159,7 +196,7 @@ export default function Orbit(){
  {dialog==='terms'&&<><h2>{t(62)}</h2><p>{t(66)}</p><button onClick={()=>D('privacy')}>{t(36)}</button></>}
  {dialog==='quit'&&<><h2>{t(51)}</h2><p>{t(52)}</p><button className="primary" onClick={()=>end()}>{t(53)}</button></>}
  {dialog==='safety'&&<><h2>{t(28)}</h2><p>{t(69)}</p><button className="primary" onClick={()=>end('report')}>{t(54)}</button><button onClick={()=>end('block')}>{t(55)}</button></>}
- {dialog==='share'&&<><h2>{t(56)}</h2><p>{t(70)} {u(27)}</p><button className="primary" onClick={async()=>{try{if(!live.current?.send('share'))await api('share',{id:room});D('')}catch{E('Try again.')}}}>{t(57)}</button></>}
- {error&&<p role="alert">{tr(language,error)===error&&language!=="en"?t(74):t(error)}</p>}
+ {dialog==='share'&&<><h2>{t(56)}</h2><p>{t(70)} {u(27)}</p><button className="primary" onClick={async()=>{try{const r=await api('share',{id:room,key:roomKey.current});if(r.error||!r.log)throw Error();merge(r);D('')}catch{E('Try again.')}}}>{t(57)}</button></>}
+ {dialog==='gift'&&pending&&!sending&&<button onClick={async()=>{if(await submit(pending)){N('');D('');Z(Date.now()+10000)}}}>{labels[5]}</button>}{error&&<p role="alert">{tr(language,error)===error&&language!=="en"?t(74):t(error)}</p>}
  </dialog></>
 }

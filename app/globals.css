@@ -47,7 +47,7 @@ select,input{width:100%;border-radius:12px;padding:14px;background:#0f0e20;borde
 main{display:flex;flex-direction:column;justify-content:center;text-align:center;padding:0 0 20px}.space{order:-1;width:min(83vw,39svh,390px);margin-bottom:10px}.eyebrow{display:none}h1{font-size:clamp(3.1rem,12.7vw,4.7rem);margin:0 0 14px}.intro p{font-size:1rem;line-height:1.45;margin:0 0 21px}.actions{justify-content:center}.actions button{min-height:53px;gap:7px}.solo{margin:7px auto 0;padding-left:12px}footer{justify-content:center;gap:10px;min-height:55px;font-size:.81rem}footer span:nth-child(2){display:none}footer button{margin:0}.chat{height:calc(100dvh - 84px)}.toolbar{padding:6px}.toolbar button,.tabs button{padding:6px;font-size:.82rem;gap:3px}.toolbar strong{font-size:.85rem}.grid{grid-template-columns:repeat(6,1fr)}.center,dialog{padding:25px}}
 @media(max-width:380px){.actions button{padding:0 10px;font-size:.83rem}.actions svg{width:17px}.brand{padding-right:0}.nav button:last-child{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
-.planet canvas{background:url(./map.svg) center/cover}
+.planet canvas{background:url(/map.svg) center/cover}
 .testlink{display:block;color:#cec2ff;padding:16px 0 0;font-size:15px;text-underline-offset:4px}.center{overflow-wrap:anywhere}
 .lang{width:auto;appearance:auto;padding:8px 9px;border-radius:22px;font-size:14px;background:#17152d}
 footer{justify-content:center;gap:20px;flex-wrap:wrap;min-height:64px}
@@ -82,3 +82,4 @@ dialog .suggest button[aria-pressed=true]:not(.x){background:#8062b9;outline:1px
 textarea{width:100%;color:white;background:#100f23;border:1px solid #ffffff44;border-radius:14px;padding:12px;font:inherit;resize:vertical}
 @media(max-width:520px){.extras small{font-size:11px}.extras button{font-size:12px;padding:4px 6px}.extras{gap:4px}.grid{max-height:28dvh}.chat{min-height:415px}}
 .clip{height:190px;width:auto;display:block;margin:0 auto 10px;border-radius:14px;box-shadow:0 6px 22px #0004}
+.delivery{display:flex;align-items:center;justify-content:center;gap:.5rem;flex-wrap:wrap;padding:.35rem .6rem;font-size:.875rem;color:var(--muted,#b2b3cb);text-align:center}.delivery button{font-size:.875rem;padding:.25rem .6rem}.grid button:disabled{opacity:.6;cursor:wait}

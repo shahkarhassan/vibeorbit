@@ -44,3 +44,6 @@ English, Chinese, Japanese, Korean and Urdu are supported in chat. Daily tasks r
 For adults only. No end-to-end encryption. Browser blocks and rate limits can be bypassed by clearing site data. Reports contain no chat content. Assign an operator for regular review before promoting widely. Monitor storage and request usage. The support URL is optional and no payment details enter this app.
 
 Land mask derived from [Natural Earth](https://www.naturalearthdata.com/) country polygons. See [third-party notices](THIRD_PARTY.md).
+
+### Reliable chat delivery
+The browser uses authoritative HTTP polling, idempotent message IDs, acknowledged sends, and session recovery within a five-minute inactivity window. WebSocket upgrades are no longer required for chat. “Sent to server” confirms persistence, not that the other person has read a message.
