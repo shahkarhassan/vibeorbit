@@ -31,11 +31,16 @@ npm run dev
 
 Tests use in-memory SQLite and Miniflare with D1. The build generates a static practice demo in docs and the full client in dist. Commit regenerated docs after UI changes. GitHub Pages uses the main branch and /docs.
 
-## Pilot limitations
+## Live rooms and owner controls
 
-- Polling runs about every 1.5 seconds per active foreground participant. Monitor Worker requests and D1 usage. Consider WebSockets before growing traffic.
-- Keep an adult test group. Regions are voluntary and unverified. The browser stores an identifier and stamps. D1 temporarily holds messages. Ending clears messages, and scheduled cleanup removes inactive rooms. No end-to-end encryption.
-- Reports flag browser pairs in the blocks table. There is no staffed review service. Resetting browser data bypasses blocks. Add abuse prevention, a review process, privacy and terms pages, and an operator contact before promoting to strangers.
-- Replay export requires mutual in-app consent during a live chat. Participants can still capture their own screens. No payments or ads are enabled.
+The independent Worker uses one SQLite-backed Durable Object per room for WebSocket fan-out. D1 stores temporary room state and moderation records. HTTP polling is a fallback for blocked connections. The managed ChatGPT Site uses a distinct database with periodic server-side reconciliation. GitHub Pages runs practice only.
+
+Create a private owner key locally with 16 random bytes in lowercase hex, then store only its SHA-256 hex digest as the OWNER_DIGEST Worker secret. Never commit the key. Open /#admin on the Worker to unlock reports, review a flag, suspend new matches for one browser for 24 hours or set a Patreon profile. The dashboard is disabled on this Worker until configured.
+
+## Public beta
+
+English, Chinese, Japanese, Korean and Urdu are supported in chat. Daily tasks reset at UTC midnight. Local stamps use self-selected regions. Video replays require mutual approval. Capture format depends on the browser.
+
+For adults only. No end-to-end encryption. Browser blocks and rate limits can be bypassed by clearing site data. Reports contain no chat content. Assign an operator for regular review before promoting widely. Monitor storage and request usage. The support URL is optional and no payment details enter this app.
 
 Land mask derived from [Natural Earth](https://www.naturalearthdata.com/) country polygons. See [third-party notices](THIRD_PARTY.md).

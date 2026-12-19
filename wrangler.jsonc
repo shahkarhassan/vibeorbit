@@ -1,9 +1,37 @@
 {
-  "name":"vibeorbit",
-  "main":"worker.mjs",
-  "compatibility_date":"2026-05-01",
-  "workers_dev":true,
-  "assets":{"directory":"./dist"},
-  "d1_databases":[{"binding":"DB","database_name":"vibeorbit-db","migrations_dir":"migrations"}],
-  "triggers":{"crons":["*/10 * * * *"]}
+  "name": "vibeorbit",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./dist"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "vibeorbit-db",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "*/10 * * * *"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOMS",
+        "class_name": "ChatRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "ChatRoom"
+      ]
+    }
+  ]
 }
