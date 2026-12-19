@@ -2,7 +2,7 @@
 
 [Live multiplayer](https://vibeorbit-shahkar.shahkarhassan8.chatgpt.site/) · [Try the practice chat](https://shahkarhassan.github.io/vibeorbit/) · [Launch a server-backed pilot on Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/shahkarhassan/vibeorbit)
 
-Spin the globe, start a conversation with a wave and save a vertical replay. VibeOrbit uses a fixed emoji palette so people can chat without a shared written language.
+Send emoji and gift notes up to 80 characters. Optional adult age bands and gender default to hidden. A small on-device naive Bayes model trained on hand-labelled emoji estimates conversation themes and suggests replies. Neither the model nor the exported video receives the note or profile fields. Gift cards are free and have a 10-second cooldown.
 
 | Experience | GitHub Pages | Cloudflare Worker |
 | --- | --- | --- |

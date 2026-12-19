@@ -20,7 +20,7 @@ export function socket(request,db,peers){
  const wake=()=>refresh().catch(close)
  ws.addEventListener('close',close);ws.addEventListener('error',close)
  ws.addEventListener('message',e=>{
-  if(typeof e.data!=='string'||e.data.length>200)return close()
+  if(typeof e.data!=='string'||e.data.length>400)return close()
   if(Date.now()<next){push({error:'Slow down for a moment.'});return}
   next=Date.now()+65
   queue=queue.then(async()=>{
@@ -33,8 +33,8 @@ export function socket(request,db,peers){
       if(r.closed||r.error)return
       peers?.set(ws,wake);schedule()
     }else if(m.action==='beat'){ws.send('{"alive":true}');return}
-    else if(['send','share','leave','block','report'].includes(m.action)){
-      const r=await relay(db,{id,key,action:m.action,emoji:m.emoji})
+    else if(['gift','send','share','leave','block','report'].includes(m.action)){
+      const r=await relay(db,{id,key,action:m.action,emoji:m.emoji,note:m.note})
       if(r.error)return push(r)
       await refresh()
     }else return close()

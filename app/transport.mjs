@@ -21,8 +21,8 @@ export function connect(id,key,api,receive,fail){
  ws.onclose=fallback
  ping=setInterval(()=>{if(Date.now()-last>28000)return fallback();if(ws.readyState===1)ws.send('{"action":"beat"}')},12000)
  }catch{fallback()}
- return {close(){done=true;clearTimeout(timeout);clearInterval(ping);ws?.close()},send(action,emoji){
+ return {close(){done=true;clearTimeout(timeout);clearInterval(ping);ws?.close()},send(action,emoji,note){
  if(backup||done||ws?.readyState!==1)return false
- ws.send(JSON.stringify({action,emoji}));return true
+ ws.send(JSON.stringify({action,emoji,note}));return true
  }}
 }

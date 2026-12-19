@@ -68,3 +68,17 @@ html[dir=rtl] *{letter-spacing:normal;line-height:1.65}
 @media(max-width:830px){.goal{margin:4px auto}.actions{flex-wrap:wrap}footer{gap:3px}footer button,footer a{font-size:13px}.space{width:min(73vw,34svh,350px)}.toolbar{flex-wrap:wrap}.nav button span{display:none}.lang{font-size:12px;padding:6px 3px}.brand{font-size:1.1rem}.nav button:first-of-type{padding:4px}.tabs button{font-size:.75rem}.grid button{font-size:1.5rem}}
 .launch{display:inline-flex;padding:18px 23px;color:white;border-radius:18px}
 @media(max-width:380px){.nav button:last-child{display:flex;width:30px}.brand{font-size:1rem}.brand svg{width:22px}.nav{gap:3px}.nav button{gap:2px}.lang{max-width:69px}}
+.fields,.extras,.suggest{display:flex;align-items:center;gap:8px;justify-content:center}
+.fields{margin:12px 0 8px}.fields label{flex:1;min-width:0;font-size:14px}.fields select{appearance:auto;padding:10px;margin-top:6px}
+.extras{padding:6px;background:#211c3c;flex-wrap:wrap}.extras button{font-size:14px;min-height:34px;padding:5px 11px;background:#ffffff0d;border:1px solid #ffffff1a}
+.conversation .present{border:1px solid #ffe6a594;min-width:145px;max-width:85%;background:linear-gradient(130deg,#493368,#362655);padding:15px;animation:unbox .38s ease-out}
+@keyframes unbox{from{opacity:0;transform:scale(.7) rotate(-5deg)}}
+.present small,.present span{display:block}.present small{font-size:12px;color:#ffe3a6}.present span{font-size:17px;line-height:1.4;margin-top:8px;overflow-wrap:anywhere}
+.insight{padding:16px;border-radius:20px;background:linear-gradient(120deg,#423577,#302958);text-align:center;line-height:1.6}
+.insight div{font-size:32px}.insight h2{margin:6px 0}
+dialog .suggest button:not(.x){padding:3px;font-size:24px;border-radius:12px;background:#ffffff0b;margin:9px 0;min-width:0}
+dialog .suggest button[aria-pressed=true]:not(.x){background:#8062b9;outline:1px solid #e2d6ff}
+.gifts{display:grid;grid-template-columns:repeat(3,1fr);gap:0 8px}
+textarea{width:100%;color:white;background:#100f23;border:1px solid #ffffff44;border-radius:14px;padding:12px;font:inherit;resize:vertical}
+@media(max-width:520px){.extras small{font-size:11px}.extras button{font-size:12px;padding:4px 6px}.extras{gap:4px}.grid{max-height:28dvh}.chat{min-height:415px}}
+.clip{height:190px;width:auto;display:block;margin:0 auto 10px;border-radius:14px;box-shadow:0 6px 22px #0004}

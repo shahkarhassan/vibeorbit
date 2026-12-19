@@ -1,3 +1,6 @@
+import {lex,Profile,profileLabel,Insights} from './social'
+import {gifts,validNote} from './gifts.mjs'
+import {recap} from './recap.mjs'
 import {tr,copy,langs} from './strings.mjs'
 import {connect} from './transport.mjs'
 import {Admin} from './admin'
@@ -24,7 +27,10 @@ export default function Orbit(){
  const [language,L]=state('en'),[admin,A]=state(false),[url,U]=state(''),[progress,P]=state({}),[day,Y]=state(0)
  const t=x=>tr(language,typeof x==='number'?copy[x]:x)
  const region=c=>c==='XX'?t(43):new Intl.DisplayNames(language,{type:'region'}).of(c)
+ const [profile,V]=state(0),[gift,G]=state(gifts[0]),[note,N]=state(''),[until,Z]=state(0)
+ const u=lex(language)
  const live=useRef()
+ useEffect(()=>{if(until){const timer=setTimeout(()=>Z(0),Math.max(0,until-Date.now()));return()=>clearTimeout(timer)}},[until])
  const targets=[day%8,24+day%8,42+day%8]
  const sent=progress[day]||[]
  function score(i){
@@ -50,7 +56,7 @@ export default function Orbit(){
  if(!room)return
  live.current=connect(room,ownInviteKey||localStorage.voKey,api,r=>{
  if(r.error){E(r.error);return}
- if(r.closed){D('');R('');M('ended');return}
+ if(r.closed){N('');V(0);H({});D('');R('');M('ended');return}
  if(!r.waiting){
  H(r);M('chat')
  if(r.country!=='XX'&&r.log.some(x=>x[0]===0)&&r.log.some(x=>x[0]===1)){
@@ -67,14 +73,14 @@ export default function Orbit(){
  B(true);E('');localStorage.voCountry=country
  let code=kind==='host'?uuid():kind==='join'?incoming:null
  try{
- let r=await api('start',{country,invite:code,host:kind==='host'})
+ let r=await api('start',{profile,country,invite:code,host:kind==='host'})
  if(!r.id)throw Error(r.error||'Unable to connect')
  if(kind==='host')localStorage.voOwn=code;D('');H({});K(false);I(kind==='host'?location.origin+location.pathname+'#'+code:'');R(r.id);M('waiting')
  if(kind==='join')history.replaceState(null,'',location.pathname)
  }catch(e){E(e.message)}finally{B(false)}
  }
  async function end(action='leave',next='home'){
- generation.current++;D('');E('');let id=room;R('');I('');H({});M(next);T(0)
+ generation.current++;N('');V(0);Z(0);D('');E('');let id=room;R('');I('');H({});M(next);T(0)
  if(id)try{let r=await api(action,{id});if(!r.closed)throw Error()}catch{E('Could not confirm '+action+'.')}
  }
  function practice(){end('leave','demo');H({log:[[1,0]],me:0,consent:true})}
@@ -90,9 +96,24 @@ export default function Orbit(){
  flight.current=true
  try{let r=await api('send',{id:room,emoji});if(r.error)E(r.error);else if(r.log)H(h=>h.log&&h.log.length<=r.log.length?r:h)}catch{E('Could not send. Try again.')}finally{flight.current=false}
  }
+ async function sendGift(){
+  const text=validNote(note)
+  if(!text||busy||until)return
+  B(true);E('')
+  try{
+   if(demo)H(h=>({...h,log:[...h.log,[0,gift,text]].slice(-100)}))
+   else{
+    if(live.current?.send('gift',gift,text)){N('');D('');Z(Date.now()+10000);return}
+    const r=await api('gift',{id:room,emoji:gift,note:text})
+    if(r.error||!r.log){E(r.error||'Try again.');return}
+    H(h=>h.log&&h.log.length<=r.log.length?r:h)
+   }
+   N('');D('');Z(Date.now()+10000)
+  }catch{E('Try again.')}finally{B(false)}
+ }
  async function share(){
  if(!chat.consent){D('share');return}
- F(true);try{await replay(log,me,t(4),demo?t(23):'')}catch{E('Video export unavailable on this browser.')}finally{F(false)}
+ F(true);try{await replay(log.map(([a,b])=>[a,b]),me,u(13+recap(log).topic),demo?t(23):'',t(4))}catch{E('Video export unavailable on this browser.')}finally{F(false)}
  }
  useEffect(()=>{if(mode==='chat'&&log.length){let next=new Set(sent);for(let [who,i] of log)if(who===me&&targets.includes(i))next.add(i);if(next.size>sent.length){const updated={...progress,[day]:[...next]};P(updated);localStorage.voDaily=JSON.stringify(updated)}}},[log.length,mode])
  if(admin)return <Admin api={api}/>
@@ -118,24 +139,27 @@ export default function Orbit(){
  <button disabled={!log.length||record} onClick={share}><Video/>{record?t(24):chat.other&&!chat.asked?t(25):chat.asked&&!chat.consent?t(26):t(27)}</button>
  {!demo&&<button aria-label={t(28)} onClick={()=>open('safety')}><ShieldAlert/></button>}<button onClick={()=>open('quit')}><X/>{t(29)}</button></div>
  {!demo&&country!=='XX'&&chat.country!=='XX'&&<div className="route" dir="ltr"><span>{flag(country)} {country}</span><svg viewBox="0 0 200 32"><path d="M4 26Q100 -16 196 26" fill="none" stroke="#a594fc" strokeDasharray="4 4"/><circle fill="#baffee" r="4"><animateMotion dur="2.4s" repeatCount="indefinite" path="M4 26Q100 -16 196 26"/></circle></svg><span>{chat.country} {flag(chat.country)}</span></div>}
+ <div className="extras">{!demo&&!!chat.profile&&<small>{profileLabel(chat.profile,u)}</small>}<button onClick={()=>open('gift')}>🎁 {u(7)}</button><button disabled={!log.length} onClick={()=>open('recap')}>✧ {u(11)}</button></div>
  <div ref={list} className="conversation">{!log.length&&<p>{t(30)}</p>}
- {log.map(([who,i],k)=><div key={k} className={who===me?'mine':'theirs'}>{icons[i]}</div>)}</div>
+ {log.map(([who,i,msg],k)=><div key={k} className={(who===me?'mine':'theirs')+(msg?' present':'')}>{icons[i]}{msg&&<><small>🎁 {u(7)}</small><span dir="auto">{msg}</span></>}</div>)}</div>
  <div className="picker"><div className="tabs">{presets.map(([name],i)=><button key={i} aria-pressed={i===tab} onClick={()=>T(i)}>{t(name)}</button>)}</div>
  <div className="grid">{icons.slice(...presets[tab].slice(1)).map((e,i)=><button key={e} onClick={()=>send(presets[tab][1]+i)}>{e}</button>)}</div></div></section>}
  {home&&<footer><button onClick={()=>open('privacy')}>{t(36)}</button><button onClick={()=>open('terms')}>{t(62)}</button>{url&&<a href={url} target="_blank" rel="noopener noreferrer">{t(63)} ↗</a>}</footer>}
  {error&&!dialog&&<div className="error" role="alert">{tr(language,error)===error&&language!=="en"?t(74):t(error)}</div>}
  <dialog ref={box} onCancel={()=>D('')}><button aria-label={t(37)} className="x" onClick={()=>D('')}><X/></button>
+ {dialog==='gift'&&<><h2>{u(8)}</h2><div className="suggest gifts">{gifts.map(i=><button key={i} aria-pressed={gift===i} onClick={()=>G(i)}>{icons[i]}</button>)}</div><textarea dir="auto" aria-label={u(9)} placeholder={u(9)} maxLength={80} rows={3} value={note} onChange={e=>N(e.target.value)}/><small>{note.length}/80</small><p className="note">{u(10)}</p><button className="primary" disabled={busy||!!until||!validNote(note)} onClick={sendGift}>{until?'⏳':icons[gift]} {u(8)}</button></>}
+ {dialog==='recap'&&<Insights allowed={chat.consent} practice={demo?t(23):''} ending={t(4)} me={me} log={log.map(([a,b])=>[a,b])} u={u} reply={i=>{D('');send(i)}} save={()=>{if(!record){D('');share()}}}/>}
  {modal&&<><h2>{dialog==='host'?t(8):dialog==='join'?t(38):t(7)}</h2><p>{dialog==='random'?t(39):t(40)}</p>
  <label>{t(41)} <small>{t(42)}</small><div className="select"><select value={country} onChange={e=>C(e.target.value)}>{codes.map(c=><option key={c} value={c}>{flag(c)} {region(c)}</option>)}</select><ChevronDown/></div></label>
- <p className="note">{t(65)} <button className="terms" onClick={()=>D('terms')}>{t(62)}</button></p>
+ <Profile p={profile} set={V} u={u}/><p className="note">{t(65)} <button className="terms" onClick={()=>D('terms')}>{t(62)}</button></p>
  <button disabled={busy} className="primary" onClick={()=>start(dialog)}>{busy?t(44):dialog==='host'?t(45):dialog==='join'?t(46):t(47)}</button></>}
  {dialog==='passport'&&<><h2>{t(48)}</h2><p>{t(59)} · UTC</p><h2>{targets.map(i=><span key={i}>{icons[i]}{sent.includes(i)?'✓ ':''}</span>)}</h2><p>{t(60)} · {Object.values(progress).filter(a=>a.length===3).length}</p><p>{t(61)} · {stamps.length}</p><div className="medals">{[1,3,5,10,25].map((n,i)=><span key={n} className={stamps.length>=n?'earned':''}>{['🌱','🧭','🥉','🥈','🥇'][i]} {n}</span>)}</div><p>{t(71)}</p><div className="stamps">{stamps.length?stamps.map(c=><div key={c}>{flag(c)}<small>{region(c)}</small></div>):<><Compass/>{t(49)}</>}</div><p className="note">{t(50)}</p></>}
  {dialog==='help'&&<><h2>{t(1)}</h2><p>{t(72)}</p><button className="outline" onClick={()=>D('privacy')}>{t(36)}</button></>}
- {dialog==='privacy'&&<><h2>{t(36)}</h2><p>{t(67)}</p><p>{t(68)}</p><button onClick={()=>D('terms')}>{t(62)}</button></>}
+ {dialog==='privacy'&&<><h2>{t(36)}</h2><p>{t(67)}</p><p>{u(26)} {u(10)}</p><p>{u(12)}</p><p>{t(68)}</p><button onClick={()=>D('terms')}>{t(62)}</button></>}
  {dialog==='terms'&&<><h2>{t(62)}</h2><p>{t(66)}</p><button onClick={()=>D('privacy')}>{t(36)}</button></>}
  {dialog==='quit'&&<><h2>{t(51)}</h2><p>{t(52)}</p><button className="primary" onClick={()=>end()}>{t(53)}</button></>}
  {dialog==='safety'&&<><h2>{t(28)}</h2><p>{t(69)}</p><button className="primary" onClick={()=>end('report')}>{t(54)}</button><button onClick={()=>end('block')}>{t(55)}</button></>}
- {dialog==='share'&&<><h2>{t(56)}</h2><p>{t(70)}</p><button className="primary" onClick={async()=>{try{if(!live.current?.send('share'))await api('share',{id:room});D('')}catch{E('Try again.')}}}>{t(57)}</button></>}
+ {dialog==='share'&&<><h2>{t(56)}</h2><p>{t(70)} {u(27)}</p><button className="primary" onClick={async()=>{try{if(!live.current?.send('share'))await api('share',{id:room});D('')}catch{E('Try again.')}}}>{t(57)}</button></>}
  {error&&<p role="alert">{tr(language,error)===error&&language!=="en"?t(74):t(error)}</p>}
  </dialog></>
 }

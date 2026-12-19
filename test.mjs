@@ -26,3 +26,22 @@ const user=(action,p={})=>relay(D,{key:'e'.repeat(32),country:'US',action,...p})
 for(let i=0;i<6;i++)await user('start')
 assert.ok((await user('start')).error)
 console.log('access and throttling passed')
+const actor=(c,action,p={})=>relay(D,{key:c.repeat(32),country:'XX',action,...p})
+const code='1'.repeat(32)
+const {id:rid}=await actor('7','start',{host:true,invite:code,profile:13})
+assert.equal((await actor('8','start',{invite:code})).id,rid)
+const ref={id:rid}
+assert.equal((await actor('8','poll',ref)).profile,13)
+assert.equal((await actor('7','poll',ref)).profile,0)
+assert.ok((await actor('7','gift',{...ref,giftA:50})).error)
+import {gifts} from './app/gifts.mjs'
+import {recap} from './app/recap.mjs'
+const gift={id:rid,emoji:gifts[0],note:'生日快乐！'}
+for(const note of ['','https://test.com','x'.repeat(81),'hello@example.com'])assert.ok((await actor('7','gift',{...gift,note})).error)
+assert.equal((await actor('7','gift',gift)).log[0][2],gift.note)
+assert.ok((await actor('7','gift',gift)).error)
+assert.equal((await actor('8','poll',ref)).log[0][2],gift.note)
+assert.equal(recap([[0,3],[1,4]]).topic,0)
+await actor('8','leave',ref)
+assert.equal(db.prepare('SELECT msgs FROM rooms WHERE id=?').get(rid).msgs,'[]')
+console.log('Gift privacy, cooldown, profiles and local recap passed')

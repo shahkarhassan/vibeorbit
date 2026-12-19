@@ -4,7 +4,7 @@ import fs from 'node:fs'
 const mf=new Miniflare({modules:true,scriptPath:'worker.mjs',durableObjects:{ROOMS:'ChatRoom'},d1Databases:['DB'],compatibilityDate:'2026-05-01'})
 try{
 const db=await mf.getD1Database('DB')
-for(let f of ['0001','0002'])for(let sql of fs.readFileSync('migrations/'+f+'.sql','utf8').split('--> statement-breakpoint')) await db.prepare(sql).run()
+for(let f of ['0001','0002','0003'])for(let sql of fs.readFileSync('migrations/'+f+'.sql','utf8').split('--> statement-breakpoint')) await db.prepare(sql).run()
 let token=()=>crypto.randomUUID().replaceAll('-','')
 let endpoint='http://localhost:8855/api/orbit'
 for(let invite of [token(),null]){
