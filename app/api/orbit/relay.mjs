@@ -1,0 +1,40 @@
+import {icons,codes} from '../../shared.mjs'
+export async function relay(db,m,now=Date.now()){
+ const {key,action,id,invite,country,emoji}=m,ok=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x)
+ const q=(s,...p)=>db.prepare(s).bind(...p)
+ if(!ok(key))return {error:'Session invalid'}
+ const a=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))),x=>x.toString(16).padStart(2,'0')).join('')
+ const fresh=now-45000
+ if(action==='start'){
+  if(!codes.includes(country)||invite&&!ok(invite))return {error:'Invalid invitation'}
+  let rid=crypto.randomUUID().replaceAll('-','')
+  let batch=[q('DELETE FROM rooms WHERE ts<?',fresh),q('DELETE FROM blocks WHERE ts<?',now-30*86400000)]
+  if(!m.host)batch.push(q(`UPDATE rooms SET b=?,cb=?,pingA=?,pingB=?,ts=? WHERE id=(SELECT id FROM rooms WHERE b IS NULL AND closed=0 AND a!=? AND invite IS ? AND NOT EXISTS (SELECT 1 FROM blocks WHERE id=a||? OR id=?||a) ORDER BY ts LIMIT 1) RETURNING *`,a,country,now,now,now,a,invite||null,a,a))
+  if(!invite||m.host)batch.push(q(`INSERT INTO rooms(id,a,ca,invite,ts) SELECT ?,?,?,?,? WHERE ? OR changes()=0 RETURNING *`,rid,a,country,invite||null,now,m.host?1:0))
+  const r=(await db.batch(batch)).slice(2).flatMap(o=>o.results)[0]
+  if(!r)return {error:'Invite taken or expired. Ask for a new link.'}
+  return {id:r.id}
+ }
+ if(!ok(id))return {error:'Invalid room'}
+ let r=await q('SELECT * FROM rooms WHERE id=? AND (a=? OR b=?) AND ts>?',id,a,a,fresh).first()
+ if(!r)return {closed:true}
+ const me=r.a===a?0:1,peer=me?r.a:r.b
+ if(['leave','block','report'].includes(action)){
+  if(peer&&action!=='leave')await q('INSERT OR REPLACE INTO blocks VALUES(?,?,?)',a+peer,now,action==='report'?1:0).run()
+  await q("UPDATE rooms SET closed=1,msgs='[]' WHERE id=?",id).run()
+  return {closed:true}
+ }
+ if(r.closed)return {closed:true}
+ if(!peer){if(now-r.ts>9500)await q('UPDATE rooms SET ts=? WHERE id=?',now,id).run();return {waiting:true}}
+ if((me?r.pingA:r.pingB)<fresh){await q("DELETE FROM rooms WHERE id=?",id).run();return {closed:true}}
+ if(now-(me?r.pingB:r.pingA)>8500)await q("UPDATE rooms SET "+(me?"pingB":"pingA")+"=?,ts=? WHERE id=?",now,now,id).run()
+ const log=JSON.parse(r.msgs)
+ if(action==='send'){
+  if(!Number.isInteger(emoji)||!icons[emoji])return {error:'Emoji only'}
+  if(log.length>=100)return {error:'100 emoji limit reached. End this chat to start another.'}
+  if(log.filter(x=>x[0]===me&&x[2]>now-3000).length>=10)return {error:'Slow down for a moment.'}
+  await q("UPDATE rooms SET msgs=json_insert(msgs,'$[#]',json_array(?,?,?)),ts=? WHERE id=? AND closed=0 AND json_array_length(msgs)<100",me,emoji,now,now,id).run()
+ }else if(action==='share')await q('UPDATE rooms SET '+(me?'shareB':'shareA')+'=1 WHERE id=?',id).run()
+ else if(now-r.ts>9500)await q('UPDATE rooms SET ts=? WHERE id=?',now,id).run()
+ return {country:me?r.ca:r.cb,me,log:log.map(x=>[x[0],x[1]]),consent:!!(r.shareA&&r.shareB),asked:!!(me?r.shareB:r.shareA),other:!!(me?r.shareA:r.shareB)}
+}

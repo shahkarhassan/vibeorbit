@@ -1,0 +1,2 @@
+export const icons="👋 😄 🥹 😂 🤣 😍 🥰 😎 🤩 😇 🤔 🥳 😭 🥺 😅 😴 😱 🤯 🫠 😈 👀 👽 👻 🤖 ❤️ 🧡 💛 💚 💙 💜 🫶 🤝 🙌 👏 👍 👎 🙏 💪 🫡 ✌️ 🫂 💯 ✨ 🔥 🌈 🌞 🌙 ⭐ 🌍 🪐 🚀 ☄️ 🌊 ⛄ 🌸 🍀 🐱 🐶 🐼 🦊 🐥 🐝 🦋 🐳 🍕 🍔 🍟 🍜 🍣 🍓 🥭 🍩 ☕ 🧋 🎧 🎸 🎤 🎵 🎮 ⚽ 🏀 🏆 📚 🎨 🎬 💻 📷 🎁 🎉 🏠 ✈️ 🚗 ⛰️ 🏖️ 💤 ⏰ 💡 ❓".split(' ')
+export const codes='XX AR AU AT BD BE BR CA CL CN CO DK EG FI FR DE GR HK IN ID IR IE IT JP KE MY MX MA NP NL NZ NG NO PK PE PH PL PT QA RO RU SA SG ZA KR ES LK SE CH TH TR AE GB US VN'.split(' ')

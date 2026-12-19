@@ -1,0 +1,6 @@
+{
+  "name":"vibeorbit","private":true,"type":"module","engines":{"node":">=22.13.0"},
+  "scripts":{"test":"node test.mjs && node integration.mjs","build":"node build.mjs","dev":"npm run build && wrangler d1 migrations apply DB --local && wrangler dev --local","deploy":"wrangler d1 migrations apply DB --remote && wrangler deploy"},
+  "dependencies":{"react":"19.2.6","react-dom":"19.2.6","lucide-react":"1.31.0"},
+  "devDependencies":{"miniflare":"4.20260515.0","esbuild":"0.28.0","wrangler":"4.92.0"}
+}
